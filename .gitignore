@@ -1,0 +1,20 @@
+# Binários
+*.exe
+*.o
+/mochila
+/testes
+/benchmark
+
+# Arquivos auxiliares do LaTeX
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.synctex.gz
+
+# Editores
+.vscode/
+.idea/

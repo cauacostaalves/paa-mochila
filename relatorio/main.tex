@@ -1,0 +1,330 @@
+\documentclass{sbc2023}%
+
+\usepackage{graphicx}
+%\usepackage[utf8]{inputenc}
+\usepackage[misc,geometry]{ifsym}
+\usepackage{fontspec}
+\usepackage{fontawesome}
+\usepackage{academicons}
+\usepackage{color}
+\usepackage{hyperref}
+\usepackage{aas_macros}
+\usepackage[bottom]{footmisc}
+\usepackage{supertabular}
+\usepackage{afterpage}
+\usepackage{url}
+\usepackage{pifont}
+\usepackage{multicol}
+\usepackage{multirow}
+
+% Pacotes adicionados ao template
+\usepackage[brazilian]{babel}
+\addto\captionsbrazilian{\renewcommand{\abstractname}{}}
+\usepackage[ruled,vlined,linesnumbered,portuguese]{algorithm2e}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+
+\setcitestyle{square}
+
+\definecolor{orcidlogo}{rgb}{0.37,0.48,0.13}
+\definecolor{unilogo}{rgb}{0.16, 0.26, 0.58}
+\definecolor{maillogo}{rgb}{0.58, 0.16, 0.26}
+\definecolor{darkblue}{rgb}{0.0,0.0,0.0}
+\hypersetup{colorlinks,breaklinks,
+            linkcolor=darkblue,urlcolor=darkblue,
+            anchorcolor=darkblue,citecolor=darkblue}
+
+\definecolor{seriebt}{HTML}{2A78D6}
+\definecolor{serienao}{HTML}{EB6834}
+\definecolor{seriefraca}{HTML}{1BAF7A}
+\definecolor{serieforte}{HTML}{4A3AA7}
+
+\newtheorem{proposicao}{Proposição}
+\newcommand{\prova}{\noindent\textit{Prova.} }
+\newcommand{\fimprova}{\hfill$\square$}
+\SetAlFnt{\small}
+
+\jid{JBCS}
+\jtitle{Journal of the Brazilian Computer Society, 202X, XX:1, }
+\doi{10.5753/jbcs.202X.XXXXXX}
+\copyrightstatement{This work is licensed under a Creative Commons Attribution 4.0 International License}
+\jyear{202X}
+
+
+\title[Mochila 0/1: Backtracking e Branch-and-Bound]{Mochila 0/1 no Carregamento de um Caminhão: Backtracking e Branch-and-Bound}
+
+% A PREENCHER PELO GRUPO: o template pede o ORCID de cada autor, no formato
+% \href{https://orcid.org/XXXX}{\textcolor{orcidlogo}{\aiOrcid}}, e o e-mail.
+\author[Oliveira et al. 2026]{
+\affil{\textbf{Iasmin Oliveira}~~[~\textbf{PUC Minas}~]}
+
+\affil{\textbf{Caua Costa}~~[~\textbf{PUC Minas}~]}
+
+\affil{\textbf{Felipe Unsonst}~~[~\textbf{PUC Minas}~]}
+
+\affil{\textbf{Davi Bernardes}~~[~\textbf{PUC Minas}~]}
+
+\affil{\textbf{Felipe Quites}~~[~\textbf{PUC Minas}~]}
+
+\affil{\textbf{Arthur Camargo}~~[~\textbf{PUC Minas}~]}
+
+\affil{\textbf{Daniel Matos}~~[~\textbf{PUC Minas}~]}
+
+}
+
+\begin{document}
+
+\begin{frontmatter}
+\maketitle
+
+\begin{mail}
+Instituto de Ciências Exatas e Informática, Pontifícia Universidade Católica de Minas Gerais, Belo Horizonte, MG, Brasil.
+\end{mail}
+
+\begin{dates}
+% This information will be provided by the editor befeore publishing the paper
+\small{\textbf{Received:} DD Month YYYY~~~$\bullet$~~~\textbf{Accepted:} DD Month YYYY~~~$\bullet$~~~\textbf{Published:} DD Month YYYY}
+
+\end{dates}
+
+
+\begin{abstract}
+\textbf{Resumo.~}
+\noindent Este trabalho compara duas abordagens exatas para a Mochila 0/1, aplicada ao carregamento de um caminhão: \textit{Backtracking} com poda de viabilidade e \textit{Branch-and-Bound} (B\&B) \textit{best-first} com limitante fracionário. Provamos a correção de ambas, analisamos sua complexidade e as implementamos em C++17 com aritmética inteira. Nas 180 instâncias com até 30 caixas, elas obtiveram o mesmo valor ótimo, conferido por programação dinâmica. Com 30 caixas, as medianas do \textit{Backtracking} foram de cerca de $1{,}2\times10^9$ nós e 5~s. As do B\&B foram de 92 a 2.698 nós e menos de 1~ms, conforme a classe. Com até 2000 caixas, o B\&B resolveu todas as instâncias não e fracamente correlacionadas. Nas fortemente correlacionadas, 39 de 60 execuções atingiram o limite de memória antes da prova de otimalidade.
+\end{abstract}
+
+\begin{keywords}
+Mochila 0/1, Backtracking, Branch-and-Bound, Relaxação fracionária, Análise de algoritmos
+\end{keywords}
+
+\end{frontmatter}
+
+
+\section{Introdução}
+\label{sec:intro}
+
+Uma transportadora deve escolher quais de $N$ caixas embarcar em um caminhão de capacidade $W$ para maximizar o frete total. Cada caixa é transportada inteira ou fica no galpão, o que caracteriza a Mochila 0/1:
+
+\smallskip
+\noindent\textbf{INSTÂNCIA:} capacidade $W\in\mathbb{Z}_{\geq 0}$ e, para cada caixa $i\in\{1,\dots,N\}$, um peso $w_i$ e um valor $v_i$, ambos em $\mathbb{Z}_{>0}$.
+
+\noindent\textbf{SOLUÇÃO:} $x\in\{0,1\}^N$ que maximiza $\sum_i v_i x_i$, sujeito a $\sum_i w_i x_i\leq W$.
+\smallskip
+
+A versão de decisão do problema é NP-completa \citep{karp1972}; logo, não se conhece algoritmo polinomial que o resolva. A programação dinâmica usa $O(NW)$ operações, mas esse custo é apenas pseudopolinomial, pois $W$ é codificado com $O(\log W)$ bits \citep{kellerer2004}. Este trabalho implementa e compara duas abordagens exatas: \textit{Backtracking} (BT) com poda de viabilidade e \textit{Branch-and-Bound} (B\&B).
+
+\section{Fundamentação teórica}
+\label{sec:teoria}
+
+\textbf{Espaço de busca.} Seja $OPT(i,c)$ o valor ótimo com as caixas $i,\dots,N$ e capacidade $c$. Como na análise por casos vista em aula \citep{guimaraes2025,kleinberg2006}, a caixa $i$ fica fora ou, se $w_i\leq c$, pode entrar na solução:
+\begin{equation}\label{eq:rec}
+\begin{aligned}OPT(i,c)=\max\{&OPT(i{+}1,c),\\&v_i+OPT(i{+}1,c-w_i)\},\end{aligned}
+\end{equation}
+com $OPT(N{+}1,c)=0$ e só o primeiro termo se $w_i>c$. As decisões formam uma árvore binária: um nó do nível $i$ fixa $x_1,\dots,x_i$. A árvore completa tem $2^N$ folhas e $2^{N+1}-1$ nós.
+
+\textbf{Por que o guloso não basta.} Escolher caixas por densidade $v_i/w_i$ não garante o ótimo. Com $W=50$ e pares $(w,v)$ iguais a $(10,60)$, $(20,100)$ e $(30,120)$, o guloso obtém 160, mas o ótimo é 220. O erro pode ser arbitrariamente grande: com $W=M>2$ e caixas $(1,2)$ e $(M,M)$, ele obtém 2, e o ótimo é $M$. Ainda assim, o guloso resolve a versão \emph{fracionária}, o que fornece o limitante do B\&B.
+
+\textbf{Backtracking} constrói a solução por busca em profundidade e desfaz a última decisão quando um ramo se esgota ou viola uma restrição \citep{golomb1965}. Aqui, a única poda é a de viabilidade.
+
+\textbf{Branch-and-Bound} \citep{land1960,kolesar1967} também ramifica, mas mantém a melhor solução conhecida, o \emph{incumbente}, de valor $L$. Para cada nó $u$, calcula ainda um limitante superior $UB(u)$ do valor de qualquer solução abaixo dele. Se $UB(u)\leq L$, o nó pode ser descartado.
+
+\section{Algoritmos e correção}
+\label{sec:alg}
+
+\subsection{Backtracking}
+
+O \textbf{Algoritmo~\ref{alg:bt}} percorre as caixas na ordem da entrada. Sua chamada inicial é \textsc{BT}$(1,0,0)$, com $L=0$ e $x^*=\mathbf{0}$.
+
+\begin{algorithm}[!ht]
+\caption{\textsc{BT}$(i,p,v)$}\label{alg:bt}
+\KwIn{próxima caixa $i$; peso $p$ e valor $v$ acumulados}
+\KwOut{incumbente $(L,x^*)$ atualizado}
+\If{$i=N+1$}{
+  \lIf{$v>L$}{$(L,x^*)\gets(v,x)$}
+  \Return\;
+}
+\If(\tcp*[f]{viabilidade}){$p+w_i\leq W$}{
+  $x_i\gets 1$; \textsc{BT}$(i{+}1,\,p+w_i,\,v+v_i)$\;
+  $x_i\gets 0$\tcp*{desfaz a decisão}
+}
+\textsc{BT}$(i{+}1,\,p,\,v)$\;
+\end{algorithm}
+
+\begin{proposicao}
+O BT devolve uma solução ótima.
+\end{proposicao}
+\prova Como todo $w_i>0$, o peso nunca diminui ao descer na árvore. Assim, se um nó excede $W$, todos os seus descendentes também excedem, e a poda só elimina soluções inviáveis. Por indução em $i$, todo prefixo de uma solução viável é visitado exatamente uma vez. Logo, cada solução viável corresponde a uma folha visitada, e $L$ termina como o máximo entre elas. \fimprova
+
+\textbf{Complexidade.} O BT visita no máximo $2^{N+1}-1$ nós, com igualdade se $\sum_i w_i\leq W$. Cada nó custa $O(1)$, além da cópia de $x$ em $O(N)$ quando uma folha melhora o incumbente. O tempo é, portanto, $O(N2^N)$ no pior caso, e a memória, $O(N)$.
+
+\subsection{Branch-and-Bound}
+
+As caixas são reordenadas de modo que $v_1/w_1\geq\dots\geq v_N/w_N$. Considere um nó $u$ que já decidiu as caixas $1,\dots,i$, com valor $V$ e capacidade residual $R$. A relaxação fracionária, em que $0\leq x_j\leq 1$, embarca as próximas caixas enquanto couberem. Seja $k$ a \emph{caixa crítica}, a primeira que não cabe inteira, e $r=R-\sum_{j=i+1}^{k-1}w_j$ a capacidade que sobra. O limitante de \citet{dantzig1957} é
+\begin{equation}\label{eq:ub}
+UB(u)=V+\sum_{j=i+1}^{k-1}v_j+\left\lfloor\frac{r\,v_k}{w_k}\right\rfloor,
+\end{equation}
+sem a última parcela, e com a soma até $N$, se todas couberem.
+
+\begin{proposicao}\label{prop:ub}
+Nenhuma solução abaixo de $u$ vale mais que $UB(u)$.
+\end{proposicao}
+\prova Toda solução inteira também é viável na relaxação, portanto o ótimo fracionário limita o inteiro. Resta mostrar, por \emph{argumento de troca}, que o guloso resolve a relaxação. Se todas as caixas cabem, o resultado é imediato. Caso contrário, todo ótimo fracionário usa toda a capacidade $R$, pois os valores são positivos. Tome um desses ótimos e caixas $a<b$ com $x_a<1$ e $x_b>0$. Transfira $\delta=\min\{w_a(1-x_a),\,w_bx_b\}$ kg de $b$ para $a$. O peso não muda, e o valor varia $\delta(v_a/w_a-v_b/w_b)\geq 0$. Cada troca completa $a$ ou esvazia $b$. Aplicando-as às caixas $a$ em ordem, chega-se, após um número finito de trocas e sem perder valor, à solução gulosa. Como toda solução inteira tem valor inteiro, arredondar o limitante para baixo o mantém válido. \fimprova
+
+O \textbf{Algoritmo~\ref{alg:bb}} usa busca \emph{best-first}: uma fila de prioridade $Q$ fornece sempre o nó aberto de maior $UB$. O incumbente inicial é guloso e inclui, por densidade, toda caixa que ainda couber. Todo nó gerado é uma solução viável (basta deixar as demais caixas no galpão) e, por isso, pode melhorar $L$.
+
+\begin{algorithm}[!ht]
+\caption{\textsc{Branch-and-Bound}}\label{alg:bb}
+\KwIn{caixas em ordem não crescente de $v_i/w_i$; $W$}
+\KwOut{valor ótimo $L$ e solução $x^*$}
+$(L,x^*)\gets$ solução gulosa; $Q\gets\emptyset$\;
+\textsc{Avalia}(raiz)\;
+\While{$Q\neq\emptyset$ \textbf{\emph{e}} $\max_{u\in Q}UB(u)>L$}{
+  retire de $Q$ o nó $u$ de maior $UB$\;
+  $i\gets$ próxima caixa a decidir em $u$\;
+  \lIf{$w_i\leq R(u)$}{\textsc{Avalia}($u$ com $x_i=1$)}
+  \textsc{Avalia}($u$ com $x_i=0$)\;
+}
+\Return $(L,x^*)$\;
+\BlankLine
+\SetKwProg{Fn}{Procedimento}{:}{}
+\Fn{\textsc{Avalia}$(u)$}{
+  \lIf{$V(u)>L$}{$(L,x^*)\gets(V(u),x(u))$}
+  \lIf{$UB(u)>L$}{insira $u$ em $Q$}
+}
+\end{algorithm}
+
+\begin{proposicao}
+O B\&B termina e devolve uma solução ótima.
+\end{proposicao}
+\prova Cada nó da árvore, que é finita, é gerado no máximo uma vez. Em uma folha, $UB=V\leq L$, e por isso ela nunca entra em $Q$. Logo, o laço termina. Antes de cada iteração, vale o invariante: ou $L$ é ótimo, ou algum nó de $Q$ tem uma solução ótima abaixo dele. De fato, a ramificação cobre as duas opções para $x_i$, exceto a inviável. Além disso, pela Proposição~\ref{prop:ub}, um nó com $UB(u)\leq L$ não contém solução melhor que o incumbente. Na parada, $UB(u)\leq L$ para todo $u\in Q$. Assim, nenhum nó aberto supera $L$, que é ótimo. \fimprova
+
+\textbf{Complexidade.} A ordenação custa $O(N\log N)$. Com somas de prefixos de pesos e valores, uma busca binária encontra $k$, e cada $UB$ custa $O(\log N)$. No pior caso, há $O(2^N)$ nós. Cada operação em $Q$ custa $O(\log 2^N)=O(N)$, assim como cada atualização do incumbente. O tempo é $O(N2^N)$, a mesma cota do BT, e a memória é $O(2^N)$. O ganho vem das podas e depende da instância.
+
+\section{Implementação}
+\label{sec:impl}
+
+O código usa C++17 e apenas a biblioteca padrão. Os dois algoritmos recebem a mesma estrutura \texttt{Instancia} e devolvem $x$ na ordem original das caixas. As principais decisões foram:
+
+\begin{itemize}[leftmargin=*,nosep]
+\item \textbf{Aritmética exata:} densidades são comparadas por produtos cruzados ($v_aw_b>v_bw_a$), e o piso em~(\ref{eq:ub}) usa divisão inteira. Assim, erros de ponto flutuante não causam podas incorretas. Com $w_i,v_i\leq 2^{31}-1$, os produtos cabem em 64 bits.
+\item \textbf{Memória do B\&B:} cada nó guarda o índice do pai e sua última decisão, em $O(1)$. O vetor $x$ só é reconstruído, em $O(N)$, quando o incumbente melhora. A fila é uma \texttt{std::priority\_queue}. Em empates de $UB$, o nó mais profundo tem prioridade.
+\item \textbf{Limites:} cada execução para após 60~s. O B\&B também para ao armazenar $2\times10^7$ nós. Nesses casos, o programa informa que a otimalidade \emph{não} foi provada.
+\end{itemize}
+
+\textbf{Validação.} Os testes fazem 25.779 verificações. Em 1.260 instâncias aleatórias com $N\leq 15$, BT e B\&B são comparados com força bruta e programação dinâmica. Em outras 30, com $N$ de até 200, o B\&B é comparado com programação dinâmica. Os testes também verificam a viabilidade e o valor de $x$, a Proposição~\ref{prop:ub} em subproblemas, o total de $2^{N+1}-1$ nós, casos extremos e entradas inválidas.
+
+\section{Experimentos e resultados}
+\label{sec:exp}
+
+\textbf{Metodologia.} Seguindo classes clássicas da literatura \citep{pisinger2005}, os pesos são sorteados em $[1,1000]$. Os valores seguem três classes: \emph{não correlacionada} ($v_i\in[1,1000]$), \emph{fracamente correlacionada} ($v_i\in[w_i-100,\,w_i+100]$, com mínimo 1) e \emph{fortemente correlacionada} ($v_i=w_i+100$). Salvo indicação contrária, $W=\lfloor 0{,}5\sum_i w_i\rfloor$. Cada configuração usa 10 instâncias (sementes de 1 a 10), e informamos as medianas. Se a primeira execução leva menos de 100~ms, o tempo é a mediana de 5 execuções. Contamos como nós todos os nós viáveis gerados. Todo valor ótimo foi conferido por programação dinâmica. Usamos um AMD Ryzen~7 7735HS com 14,8~GB de RAM disponíveis ao sistema, Windows~11 e g++~16.1 com \texttt{-O2}.
+
+\textbf{Comparação.} BT e B\&B obtiveram o mesmo valor ótimo nas 180 instâncias com $N\leq30$ (\textbf{Figura~\ref{fig:tempo}} e \textbf{Tabela~\ref{tab:comp}}). No BT, passar de $N=26$ para $N=30$ multiplica os nós por cerca de 16 ($=2^4$), como prevê a teoria. Seu tempo quase não depende da classe, pois a poda só considera pesos. No B\&B, a classe faz diferença. Com $N=30$, a mediana de nós vai de 92 (não correlacionada) a 2.698 (fortemente correlacionada), contra cerca de $1{,}2\times10^9$ no BT. Na classe forte, as densidades $1+100/w_i$ dependem só do peso, e o valor de uma carga é seu peso mais 100 por caixa. Muitas combinações têm valores próximos, e o limitante separa pior os ramos.
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}
+\begin{semilogyaxis}[
+  width=\columnwidth, height=5.4cm,
+  xlabel={Número de caixas $N$}, ylabel={Tempo mediano (ms)},
+  xtick={10,14,18,22,26,30}, ymin=0.001, ymax=100000,
+  grid=major, major grid style={gray!20}, axis line style={gray!60},
+  tick label style={font=\scriptsize}, label style={font=\small},
+  legend style={font=\scriptsize, draw=none, at={(0.5,1.03)}, anchor=south, legend columns=2},
+  legend cell align=left, every axis plot/.append style={thick, mark size=2pt}]
+\addplot[seriebt, mark=*] coordinates {(10,0.0044) (14,0.0677) (18,1.11645) (22,30.73385) (26,316.55645) (30,5367.4593)};
+\addlegendentry{BT (não correl.)}
+\addplot[serienao, dashed, mark=square*, mark options={solid}] coordinates {(10,0.00255) (14,0.0033) (18,0.00495) (22,0.01135) (26,0.0055) (30,0.00625)};
+\addlegendentry{B\&B (não correl.)}
+\addplot[seriefraca, dotted, mark=triangle*, mark options={solid}] coordinates {(10,0.0061) (14,0.01165) (18,0.01575) (22,0.0104) (26,0.0072) (30,0.0302)};
+\addlegendentry{B\&B (fraca)}
+\addplot[serieforte, dashdotted, mark=diamond*, mark options={solid}] coordinates {(10,0.016) (14,0.0289) (18,0.02645) (22,0.051) (26,0.5747) (30,0.4393)};
+\addlegendentry{B\&B (forte)}
+\end{semilogyaxis}
+\end{tikzpicture}
+\caption{Tempo mediano em escala logarítmica ($W=50\%$). As curvas do BT nas outras classes são semelhantes e foram omitidas.}
+\label{fig:tempo}
+\end{figure}
+
+\begin{table}[!ht]
+\caption{Medianas de nós e tempo (ms) com $W=50\%$.}
+\label{tab:comp}
+\centering\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lrrrrr@{}}
+\hline\hline
+ & & \multicolumn{2}{c}{BT} & \multicolumn{2}{c}{B\&B} \\
+Classe & $N$ & nós & tempo & nós & tempo \\
+\hline
+\multirow{2}{*}{Não} & 26 & 74.471.305 & 316,6 & 70 & 0,006 \\
+ & 30 & 1.207.065.822 & 5.367,5 & 92 & 0,006 \\
+\multirow{2}{*}{Fraca} & 26 & 74.471.305 & 333,4 & 90,5 & 0,007 \\
+ & 30 & 1.207.065.822 & 5.767,9 & 143 & 0,030 \\
+\multirow{2}{*}{Forte} & 26 & 76.125.188,5 & 304,7 & 2.868 & 0,575 \\
+ & 30 & 1.226.474.046 & 5.407,6 & 2.697,5 & 0,439 \\
+\hline\hline
+\end{tabular}
+\end{table}
+
+\textbf{Efeito de $W$.} A \textbf{Tabela~\ref{tab:cap}} isola a poda de viabilidade, com $N=24$ e $2^{25}-1$ nós na árvore completa. Com $W=10\%$ da soma dos pesos, o BT visita só 0,04\% da árvore. Com 90\%, a poda quase não atua e ele visita 99,99\%. Com 100\%, visita todos os nós, como previsto. Nesse caso, o guloso embarca todas as caixas, e o B\&B para na raiz, pois $UB=L$.
+
+\begin{table}[!ht]
+\caption{Efeito da capacidade (não correlacionada, $N=24$; medianas).}
+\label{tab:cap}
+\centering\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}rrrrr@{}}
+\hline\hline
+$W$ (\%) & nós BT & \% da árvore & BT (ms) & nós B\&B \\
+\hline
+10 & 14.388,5 & 0,04 & 0,05 & 48 \\
+25 & 975.176,5 & 2,91 & 5,0 & 53 \\
+50 & 19.051.435,5 & 56,78 & 90,8 & 86,5 \\
+75 & 33.128.209,5 & 98,73 & 139,5 & 45,5 \\
+90 & 33.550.953,5 & 99,99 & 153,1 & 48,5 \\
+100 & 33.554.431 & 100,00 & 160,8 & 1 \\
+\hline\hline
+\end{tabular}
+\end{table}
+
+\textbf{Escalabilidade do B\&B.} Até $N=2000$, o B\&B resolveu as 120 instâncias das classes não e fracamente correlacionada, cada uma em menos de 6~ms (\textbf{Tabela~\ref{tab:esc}}). Na fortemente correlacionada, provou a otimalidade em apenas 21 de 60. As outras 39 atingiram o limite de $2\times10^7$ nós armazenados, após 3,8 a 6,8~s. Conhecendo o ótimo pela programação dinâmica, vimos que nenhum dos 39 incumbentes era ótimo, embora todos estivessem a no máximo 0,62\% dele. Portanto, a memória limita o \textit{best-first} antes do tempo, e interromper a busca elimina a garantia de otimalidade.
+
+\begin{table}[!ht]
+\caption{Escalabilidade do B\&B ($W=50\%$): tempo mediano (ms) e instâncias resolvidas na classe forte. Nas classes não e fraca, todas foram resolvidas.}
+\label{tab:esc}
+\centering\footnotesize
+\begin{tabular}{@{}rrrr@{}}
+\hline\hline
+$N$ & Não (ms) & Fraca (ms) & Forte (resolvidas) \\
+\hline
+50 & 0,01 & 0,02 & 10/10 \\
+100 & 0,02 & 0,04 & 6/10 \\
+200 & 0,05 & 0,22 & 3/10 \\
+500 & 0,17 & 0,37 & 1/10 \\
+1000 & 0,48 & 0,55 & 1/10 \\
+2000 & 0,68 & 0,64 & 0/10 \\
+\hline\hline
+\end{tabular}
+\end{table}
+
+\section{Conclusão}
+
+As duas abordagens são exatas e têm a mesma cota de tempo no pior caso, $O(N2^N)$, mas se comportam de formas muito diferentes na prática. O BT é simples e usa memória $O(N)$, mas sua poda só considera pesos e perde efeito quando $W$ cresce. Já com $N=30$, ele leva cerca de 5~s. O B\&B combina ordenação por densidade, incumbente guloso e limitante fracionário e gerou poucos milhares de nós, em mediana, nas classes não e fracamente correlacionada, mesmo com $N=2000$. Em troca, pode usar memória exponencial, o que o limitou nas instâncias fortemente correlacionadas. Trabalhos futuros incluem um B\&B em profundidade, para reduzir a memória, e limitantes mais fortes.
+
+\section*{Declarations}
+
+\begin{contributions}
+\textcolor{red}{\textbf{A PREENCHER PELO GRUPO:} descrever o que cada integrante fez (Iasmin Oliveira, Caua Costa, Felipe Unsonst, Davi Bernardes, Felipe Quites, Arthur Camargo e Daniel Matos).}
+\end{contributions}
+
+\begin{interests}
+Os autores declaram que não há conflito de interesses.
+\end{interests}
+
+\begin{materials}
+O código, os testes, os dados dos experimentos e os fontes deste relatório estão em \url{https://github.com/iasminfeo/paa-mochila-01}.
+\end{materials}
+
+\bibliographystyle{apalike-sol}
+\bibliography{refs}
+
+\end{document}
