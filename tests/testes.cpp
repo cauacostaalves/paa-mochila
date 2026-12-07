@@ -45,12 +45,9 @@ std::int64_t forca_bruta(const Instancia& in) {
     return melhor;
 }
 
-// O vetor x precisa ser viável e reproduzir o valor e o peso informados.
-void verificar_solucao(const Instancia& in, const Resultado& r, std::int64_t otimo,
-                       const std::string& contexto) {
-    verificar(r.status == Status::Otimo, contexto + ": status");
-    verificar(r.valor == otimo, contexto + ": valor " + std::to_string(r.valor) +
-                                    " != ótimo " + std::to_string(otimo));
+// Vale para qualquer execução, inclusive interrompida: x tem N posições, é
+// viável e reproduz o valor e o peso informados.
+void verificar_consistencia(const Instancia& in, const Resultado& r, const std::string& contexto) {
     verificar(r.x.size() == in.caixas.size(), contexto + ": tamanho de x");
     std::int64_t peso = 0;
     std::int64_t valor = 0;
@@ -62,6 +59,19 @@ void verificar_solucao(const Instancia& in, const Resultado& r, std::int64_t oti
     }
     verificar(peso == r.peso && peso <= in.capacidade, contexto + ": peso de x");
     verificar(valor == r.valor, contexto + ": valor de x");
+}
+
+// Execução concluída: status Otimo e valor igual ao ótimo conhecido.
+void verificar_otimalidade(const Resultado& r, std::int64_t otimo, const std::string& contexto) {
+    verificar(r.status == Status::Otimo, contexto + ": status");
+    verificar(r.valor == otimo, contexto + ": valor " + std::to_string(r.valor) +
+                                    " != ótimo " + std::to_string(otimo));
+}
+
+void verificar_solucao(const Instancia& in, const Resultado& r, std::int64_t otimo,
+                       const std::string& contexto) {
+    verificar_otimalidade(r, otimo, contexto);
+    verificar_consistencia(in, r, contexto);
 }
 
 void verificar_ambos(const Instancia& in, std::int64_t otimo, const std::string& contexto) {
@@ -145,16 +155,30 @@ void testar_limitante() {
     }
 }
 
+// Execuções interrompidas não garantem o ótimo, mas a solução devolvida
+// precisa ser viável, coerente e nunca melhor que o ótimo.
 void testar_limites() {
     const Instancia dificil = gerar(Classe::FortementeCorrelacionada, 60, 50, 1);
+    const std::int64_t otimo = prog_dinamica(dificil.caixas, dificil.capacidade);
+
     Limites curtos;
     curtos.segundos = 0.05;
-    verificar(resolver_backtracking(dificil, curtos).status == Status::LimiteTempo,
-              "backtracking respeita o limite de tempo");
-    Limites sem_memoria;
-    sem_memoria.nos_armazenados = 1;
-    verificar(resolver_branch_and_bound(dificil, sem_memoria).status == Status::LimiteMemoria,
-              "branch-and-bound respeita o limite de memória");
+    const Resultado bt = resolver_backtracking(dificil, curtos);
+    verificar(bt.status == Status::LimiteTempo, "backtracking respeita o limite de tempo");
+    verificar_consistencia(dificil, bt, "backtracking interrompido por tempo");
+    verificar(bt.valor <= otimo, "backtracking interrompido: valor <= ótimo");
+
+    for (const std::size_t orcamento : {std::size_t{1}, std::size_t{100}, std::size_t{10'000}}) {
+        Limites limites;
+        limites.nos_armazenados = orcamento;
+        const Resultado bb = resolver_branch_and_bound(dificil, limites);
+        const std::string contexto =
+            "branch-and-bound com " + std::to_string(orcamento) + " nós armazenados";
+        verificar(bb.status == Status::LimiteMemoria,
+                  contexto + " respeita o limite de nós armazenados");
+        verificar_consistencia(dificil, bb, contexto);
+        verificar(bb.valor <= otimo, contexto + ": valor <= ótimo");
+    }
 }
 
 void testar_leitura() {
@@ -176,6 +200,41 @@ void testar_leitura() {
     }
 }
 
+void testar_ler_segundos() {
+    verificar(ler_segundos("10") == 10.0, "--limite 10 aceito");
+    verificar(ler_segundos("0.5") == 0.5, "--limite 0.5 aceito");
+    for (const char* texto : {"10abc", "nan", "inf", "-1", "0", "", " ", "1e999", "abc", "-inf"}) {
+        bool rejeitou = false;
+        try {
+            ler_segundos(texto);
+        } catch (const std::invalid_argument&) {
+            rejeitou = true;
+        }
+        verificar(rejeitou, std::string("--limite inválido aceito: \"") + texto + "\"");
+    }
+}
+
+// Com recursão, N grande estourava a pilha (segmentation fault). A versão
+// iterativa precisa terminar por limite de tempo com um x válido.
+void testar_backtracking_n_grande() {
+    const Instancia in = gerar(Classe::NaoCorrelacionada, 100'000, 50, 1);
+    Limites limites;
+    limites.segundos = 1.0;
+    const Resultado r = resolver_backtracking(in, limites);
+    verificar(r.status == Status::LimiteTempo, "bt com N = 100000 termina por limite de tempo");
+    verificar(r.x.size() == in.caixas.size(), "bt N grande: tamanho de x");
+    std::int64_t peso = 0;
+    std::int64_t valor = 0;
+    for (std::size_t i = 0; i < r.x.size(); ++i) {
+        if (r.x[i]) {
+            peso += in.caixas[i].peso;
+            valor += in.caixas[i].valor;
+        }
+    }
+    verificar(peso == r.peso && peso <= in.capacidade && valor == r.valor,
+              "bt N grande: x viável e coerente com valor e peso");
+}
+
 }  // namespace
 
 int main() {
@@ -186,6 +245,8 @@ int main() {
     testar_limitante();
     testar_limites();
     testar_leitura();
+    testar_ler_segundos();
+    testar_backtracking_n_grande();
     std::cout << "OK: " << verificacoes << " verificações\n";
     return 0;
 }

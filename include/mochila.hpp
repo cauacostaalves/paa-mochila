@@ -36,6 +36,10 @@ struct Limites {
     std::size_t nos_armazenados = 20'000'000;
 };
 
+// Converte o valor de --limite em segundos. Aceita apenas um número finito e
+// positivo, sem caracteres sobrando; caso contrário lança std::invalid_argument.
+double ler_segundos(const std::string& texto);
+
 enum class Status { Otimo, LimiteTempo, LimiteMemoria };
 std::string para_texto(Status status);
 

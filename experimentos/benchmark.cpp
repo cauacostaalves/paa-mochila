@@ -1,8 +1,8 @@
 // Executa os experimentos do relatório. Uso: benchmark <diretório de saída>
 //
 // Gera um CSV por experimento, com uma linha por execução (dados brutos), e
-// resumo.csv, com as medianas por configuração. Todo valor declarado ótimo é
-// conferido com o oráculo de programação dinâmica.
+// resumo.csv, com as medianas por configuração. Toda execução tem o vetor x
+// conferido, e todo valor é comparado com o oráculo de programação dinâmica.
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
@@ -47,6 +47,30 @@ Resultado medir(Algoritmo algoritmo, const Instancia& instancia) {
         r.milissegundos = mediana(tempos);
     }
     return r;
+}
+
+// Confere o resultado fora da medição de tempo: x tem N posições, é viável e
+// reproduz o peso e o valor informados; o valor nunca supera o ótimo e é igual
+// a ele quando o status é Otimo.
+void conferir(const Instancia& in, const Resultado& r, std::int64_t otimo,
+              const std::string& contexto) {
+    const auto falhar = [&](const std::string& motivo) {
+        throw std::logic_error(contexto + ": " + motivo);
+    };
+    if (r.x.size() != in.caixas.size()) falhar("x com tamanho diferente de N");
+    std::int64_t peso = 0;
+    std::int64_t valor = 0;
+    for (std::size_t i = 0; i < r.x.size(); ++i) {
+        if (r.x[i]) {
+            peso += in.caixas[i].peso;
+            valor += in.caixas[i].valor;
+        }
+    }
+    if (peso > in.capacidade) falhar("x excede a capacidade");
+    if (peso != r.peso) falhar("peso de x diferente do informado");
+    if (valor != r.valor) falhar("valor de x diferente do informado");
+    if (r.valor > otimo) falhar("valor acima do ótimo da programação dinâmica");
+    if (r.status == Status::Otimo && r.valor != otimo) falhar("valor declarado ótimo diverge do oráculo");
 }
 
 std::ofstream abrir(const std::string& caminho) {
@@ -115,10 +139,11 @@ private:
             const Instancia in = gerar(classe, n, percentual, semente);
             const Resultado r = medir(algoritmo, in);
             const std::int64_t otimo = prog_dinamica(in.caixas, in.capacidade);
+            conferir(in, r, otimo,
+                     experimento + ' ' + nome + ' ' + para_texto(classe) + " n=" +
+                         std::to_string(n) + " p=" + std::to_string(percentual) +
+                         " s=" + std::to_string(semente));
             const bool provou = r.status == Status::Otimo;
-            if (r.valor > otimo || (provou && r.valor != otimo)) {
-                throw std::logic_error("resultado divergente do oráculo: " + nome);
-            }
             resolvidas += provou ? 1 : 0;
             tempos.push_back(r.milissegundos);
             nos.push_back(r.nos);

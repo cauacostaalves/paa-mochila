@@ -40,7 +40,7 @@ void executar(int argc, char** argv) {
         const std::string arg = argv[i];
         if (arg == "--limite") {
             if (++i == argc) throw std::invalid_argument("--limite exige um valor em segundos");
-            limites.segundos = std::stod(argv[i]);
+            limites.segundos = ler_segundos(argv[i]);
         } else if (modo.empty()) {
             modo = arg;
         } else if (arquivo.empty()) {

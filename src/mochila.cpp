@@ -1,5 +1,6 @@
 #include "mochila.hpp"
 
+#include <cmath>
 #include <istream>
 #include <stdexcept>
 
@@ -41,6 +42,20 @@ Instancia ler_instancia(std::istream& entrada) {
     }
     validar(instancia);
     return instancia;
+}
+
+double ler_segundos(const std::string& texto) {
+    const std::invalid_argument erro("--limite exige um número de segundos finito e positivo (recebido: \"" +
+                                     texto + "\")");
+    double segundos = 0.0;
+    std::size_t pos = 0;
+    try {
+        segundos = std::stod(texto, &pos);
+    } catch (const std::exception&) {  // invalid_argument ou out_of_range
+        throw erro;
+    }
+    if (pos != texto.size() || !std::isfinite(segundos) || segundos <= 0.0) throw erro;
+    return segundos;
 }
 
 std::string para_texto(Status status) {

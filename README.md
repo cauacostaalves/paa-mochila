@@ -29,8 +29,40 @@ make experimentos-completos             # refaz os experimentos (demorado)
 ```
 
 O primeiro argumento é `bt`, `bb` ou `ambos`. Sem arquivo, a instância é lida da
-entrada padrão. O limite de tempo padrão é de 60 s por algoritmo. Se `status`
-não for `otimo`, a solução exibida é viável, mas não há garantia de otimalidade.
+entrada padrão. `--limite` aceita apenas um número de segundos finito e positivo
+(por exemplo, `10` ou `0.5`); valores como `0`, `-1`, `nan`, `inf` ou `10abc` são
+rejeitados.
+
+### Limites de execução
+
+- **Tempo (padrão: 60 s por algoritmo).** O limite é aproximado: para não pesar
+  na busca, o relógio só é consultado a cada 2²⁰ nós no Backtracking e a cada
+  4.096 expansões no Branch-and-Bound. A execução pode, portanto, passar um pouco
+  do limite antes de parar com `status: limite_tempo`.
+- **Nós armazenados no Branch-and-Bound (padrão: 2×10⁷).** É um orçamento de nós
+  guardados ao mesmo tempo; conta nós, não mede a RAM usada. Ao atingi-lo, a
+  execução para com `status: limite_memoria`. O Backtracking não tem esse limite:
+  usa memória O(N) e é iterativo (pilha explícita), então aceita N grande sem
+  estourar a pilha de chamadas.
+
+Se `status` não for `otimo`, a solução exibida é viável, mas não há garantia de
+otimalidade.
+
+### Exemplo
+
+`instancias/exemplo.txt` tem 3 caixas e `W = 50`. Com `./mochila ambos
+instancias/exemplo.txt`, os dois algoritmos devem informar:
+
+```
+status: otimo
+valor: 220
+peso: 50
+caixas: 2 3
+x: 0 1 1
+```
+
+As demais linhas (nós, podas, pico da fronteira e tempo) variam entre os
+algoritmos, e o tempo também varia com a máquina.
 
 ### Formato da entrada
 
@@ -48,15 +80,19 @@ são rejeitadas com uma mensagem de erro.
 
 `tests/testes.cpp` compara os dois algoritmos com força bruta e programação
 dinâmica. Também confere o vetor `x` devolvido, a admissibilidade do limitante, o
-tamanho da árvore completa, os casos extremos, os limites de execução e a leitura
-da entrada.
+tamanho da árvore completa, os casos extremos, a leitura da entrada e de
+`--limite`, e os limites de execução: execuções interrompidas por tempo ou por
+nós armazenados precisam devolver um `x` viável, coerente e com valor até o
+ótimo. Há ainda um teste do Backtracking com N = 100.000.
 
 ## Experimentos
 
 `experimentos/benchmark.cpp` grava em `resultados/` os dados brutos de cada
 experimento e as medianas por configuração (`resumo.csv`). As instâncias são
-geradas com sementes fixas de 1 a 10, e todo valor declarado ótimo é conferido por
-programação dinâmica. Os tempos variam com a máquina. As contagens de nós das
+geradas com sementes fixas de 1 a 10. Fora da medição de tempo, toda execução tem
+o vetor `x` conferido (viável e coerente com o peso e o valor informados) e o
+valor comparado com a programação dinâmica: nunca acima do ótimo, e igual a ele
+quando o status é `otimo`. Os tempos variam com a máquina. As contagens de nós das
 execuções concluídas são determinísticas.
 
 ## Relatório

@@ -14,7 +14,7 @@ public:
     }
 
     Resultado executar() {
-        visitar(0, 0, 0);
+        buscar();
         resultado_.milissegundos = cronometro_.milissegundos();
         return resultado_;
     }
@@ -23,34 +23,56 @@ private:
     // Máscara que define de quantos em quantos nós o relógio é consultado.
     static constexpr std::uint64_t kMascaraRelogio = (1ULL << 20) - 1;
 
-    // As caixas 0..i-1 já foram decididas, com o peso e o valor informados.
-    // Invariante: peso <= W.
-    void visitar(std::size_t i, std::int64_t peso, std::int64_t valor) {
-        ++resultado_.nos;
-        if ((resultado_.nos & kMascaraRelogio) == 0 && cronometro_.estourou()) {
-            resultado_.status = Status::LimiteTempo;
-        }
-        if (resultado_.status != Status::Otimo) return;
+    // Busca em profundidade iterativa (sem recursão, para não estourar a pilha
+    // de chamadas com N grande). O próprio vetor atual_ funciona como a pilha
+    // explícita de profundidade N: atual_[j] == true indica que, no nível j, o
+    // ramo x_j = 1 está em andamento e o ramo x_j = 0 ainda precisa ser
+    // explorado; atual_[j] == false indica que o nível j já está no ramo
+    // x_j = 0 (o último). A ordem de visita e as contagens são idênticas às
+    // da versão recursiva: primeiro x_i = 1, depois x_i = 0.
+    // Invariante: as caixas 0..i-1 já foram decididas e peso <= W.
+    void buscar() {
+        std::size_t i = 0;
+        std::int64_t peso = 0;
+        std::int64_t valor = 0;
+        while (true) {
+            // Visita do nó no nível i.
+            ++resultado_.nos;
+            if ((resultado_.nos & kMascaraRelogio) == 0 && cronometro_.estourou()) {
+                resultado_.status = Status::LimiteTempo;
+                return;
+            }
 
-        if (i == n_) {
+            if (i < n_) {
+                const Caixa& caixa = instancia_.caixas[i];
+                if (caixa.peso <= instancia_.capacidade - peso) {  // ramo x_i = 1
+                    atual_[i] = true;
+                    peso += caixa.peso;
+                    valor += caixa.valor;
+                } else {
+                    ++resultado_.podas_viabilidade;  // segue direto para x_i = 0
+                }
+                ++i;
+                continue;
+            }
+
+            // Folha: todas as caixas decididas.
             if (valor > resultado_.valor) {
                 resultado_.valor = valor;
                 resultado_.peso = peso;
                 resultado_.x = atual_;
             }
-            return;
-        }
 
-        const Caixa& caixa = instancia_.caixas[i];
-        if (caixa.peso <= instancia_.capacidade - peso) {  // ramo x_i = 1
-            atual_[i] = true;
-            visitar(i + 1, peso + caixa.peso, valor + caixa.valor);
-            atual_[i] = false;  // desfaz a decisão (backtrack)
-            if (resultado_.status != Status::Otimo) return;
-        } else {
-            ++resultado_.podas_viabilidade;
+            // Backtrack: sobe até o nível mais profundo cujo ramo x_j = 1 está
+            // em andamento, desfaz essa decisão e desce pelo ramo x_j = 0.
+            while (i > 0 && !atual_[i - 1]) --i;
+            if (i == 0) return;  // árvore inteira explorada
+            --i;
+            atual_[i] = false;
+            peso -= instancia_.caixas[i].peso;
+            valor -= instancia_.caixas[i].valor;
+            ++i;
         }
-        visitar(i + 1, peso, valor);  // ramo x_i = 0: sempre viável
     }
 
     const Instancia& instancia_;
