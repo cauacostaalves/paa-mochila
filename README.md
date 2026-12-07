@@ -41,7 +41,7 @@ rejeitados.
   do limite antes de parar com `status: limite_tempo`.
 - **Nós armazenados no Branch-and-Bound (padrão: 2×10⁷).** É um orçamento de nós
   guardados ao mesmo tempo; conta nós, não mede a RAM usada. Ao atingi-lo, a
-  execução para com `status: limite_memoria`. O Backtracking não tem esse limite:
+  execução para com `status: limite_nos`. O Backtracking não tem esse limite:
   usa memória O(N) e é iterativo (pilha explícita), então aceita N grande sem
   estourar a pilha de chamadas.
 
@@ -89,10 +89,11 @@ nós armazenados precisam devolver um `x` viável, coerente e com valor até o
 
 `experimentos/benchmark.cpp` grava em `resultados/` os dados brutos de cada
 experimento e as medianas por configuração (`resumo.csv`). As instâncias são
-geradas com sementes fixas de 1 a 10. Fora da medição de tempo, toda execução tem
-o vetor `x` conferido (viável e coerente com o peso e o valor informados) e o
-valor comparado com a programação dinâmica: nunca acima do ótimo, e igual a ele
-quando o status é `otimo`. Os tempos variam com a máquina. As contagens de nós das
+geradas com sementes fixas de 1 a 10. Fora da medição de tempo, o resultado
+registrado de cada instância tem o vetor `x` conferido (viável e coerente com o
+peso e o valor informados) e o valor comparado com a programação dinâmica: nunca
+acima do ótimo, e igual a ele quando o status é `otimo`. As repetições adicionais
+servem apenas para a mediana do tempo. Os tempos variam com a máquina. As contagens de nós das
 execuções concluídas são determinísticas.
 
 ## Relatório

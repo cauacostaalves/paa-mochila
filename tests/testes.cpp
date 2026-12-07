@@ -174,7 +174,7 @@ void testar_limites() {
         const Resultado bb = resolver_branch_and_bound(dificil, limites);
         const std::string contexto =
             "branch-and-bound com " + std::to_string(orcamento) + " nós armazenados";
-        verificar(bb.status == Status::LimiteMemoria,
+        verificar(bb.status == Status::LimiteNos,
                   contexto + " respeita o limite de nós armazenados");
         verificar_consistencia(dificil, bb, contexto);
         verificar(bb.valor <= otimo, contexto + ": valor <= ótimo");

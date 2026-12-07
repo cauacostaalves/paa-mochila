@@ -10,7 +10,7 @@ ifeq ($(OS),Windows_NT)
 LDFLAGS += -static
 endif
 
-.PHONY: all test experimentos-completos
+.PHONY: all test experimentos-completos clean
 
 all: mochila testes benchmark
 
@@ -28,3 +28,10 @@ test: testes
 
 experimentos-completos: benchmark
 	./benchmark resultados
+
+clean:
+ifeq ($(OS),Windows_NT)
+	-del /Q mochila.exe testes.exe benchmark.exe 2>nul
+else
+	rm -f mochila testes benchmark
+endif

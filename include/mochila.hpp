@@ -40,7 +40,7 @@ struct Limites {
 // positivo, sem caracteres sobrando; caso contrário lança std::invalid_argument.
 double ler_segundos(const std::string& texto);
 
-enum class Status { Otimo, LimiteTempo, LimiteMemoria };
+enum class Status { Otimo, LimiteTempo, LimiteNos };
 std::string para_texto(Status status);
 
 struct Resultado {

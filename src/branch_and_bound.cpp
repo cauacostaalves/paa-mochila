@@ -99,7 +99,7 @@ private:
                 return;
             }
             if (nos_.size() + 2 > limites_.nos_armazenados) {
-                resultado_.status = Status::LimiteMemoria;
+                resultado_.status = Status::LimiteNos;
                 return;
             }
             fila_.pop();

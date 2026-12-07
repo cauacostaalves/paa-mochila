@@ -62,7 +62,7 @@ std::string para_texto(Status status) {
     switch (status) {
         case Status::Otimo: return "otimo";
         case Status::LimiteTempo: return "limite_tempo";
-        case Status::LimiteMemoria: return "limite_memoria";
+        case Status::LimiteNos: return "limite_nos";
     }
     return "desconhecido";
 }
